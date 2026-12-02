@@ -163,8 +163,11 @@ export async function verifyCircuit(projectDir, options = {}) {
   const inPeak = Math.max(...tail.map((row) => Math.abs(row[1])))
   const outRms = Math.sqrt(tail.reduce((sum, row) => sum + row[2] ** 2, 0) / tail.length)
   const outPeak = Math.max(...tail.map((row) => Math.abs(row[2])))
+  // Only include `vcc` when the circuit has that rail: an explicit `undefined`
+  // property is not lossless JSON, and the Host rejects such tool results.
+  const metrics = { samples: tail.length, inPeak, outRms, outPeak, drive: STIMULUS }
   const vcc = hasVcc ? tail[tail.length - 1][3] : undefined
-  const metrics = { samples: tail.length, inPeak, outRms, outPeak, vcc, drive: STIMULUS }
+  if (vcc !== undefined) metrics.vcc = vcc
 
   if (inPeak < STIMULUS.amplitude * 0.5) {
     checks.push({ code: 'input-dead', level: 'error', msg: `激励没有到达输入（峰值 ${inPeak.toFixed(4)} V）` })

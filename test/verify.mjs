@@ -95,3 +95,28 @@ test('a project without a design is rejected', async () => {
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('the report has no undefined properties (the Host rejects those)', async (t) => {
+  if (!hasNgspice()) return t.skip('no ngspice')
+  const dir = await project(GOOD) // diode-clip: no VCC rail → vcc metric is absent
+  try {
+    const report = await verifyCircuit(dir)
+    const bad = []
+    const walk = (value, path) => {
+      if (value === null || typeof value !== 'object') {
+        if (value === undefined) bad.push(path)
+        return
+      }
+      if (Array.isArray(value)) return value.forEach((entry, index) => walk(entry, `${path}[${index}]`))
+      for (const [key, entry] of Object.entries(value)) {
+        if (entry === undefined) bad.push(`${path}.${key}`)
+        walk(entry, `${path}.${key}`)
+      }
+    }
+    walk(report, 'report')
+    assert.deepEqual(bad, [], `工具结果里出现显式 undefined：${bad.join(', ')}`)
+    assert.ok(!('vcc' in report.metrics), '没有 VCC 的电路不应带 vcc 键')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
