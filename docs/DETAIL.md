@@ -261,6 +261,21 @@ ngspice 缺失时（例如 Windows 打包机）该步骤标记为 `skipped`，�
 
 Red Face 修好前后：坏走线 = `X2.GND 位于导线 w25 / w51 的中间 → error`；改线后只剩三条短出头的 `warn`。
 
+## standalone 应用（rustomp-standalone）
+
+`circuit2vst standalone <project>` 把插件接成桌面 app，改动全部幂等、不覆盖手写文件：
+
+| 位置 | 改动 |
+|---|---|
+| 工作区 `Cargo.toml` | `[workspace.dependencies]` 加 `rustomp-standalone = { path = "../.deps/rustomp-standalone/crates/rustomp-standalone" }`；加 `[patch."…/nih-plug.git"] nih_plug = { path = "../.deps/nih-plug" }`（**路径补丁**，不依赖 GitHub HTTPS） |
+| `plugin/Cargo.toml` | `standalone = ["dep:rustomp-standalone"]`、依赖 `{ workspace = true, optional = true }`、`[[bin]] <slug>-standalone` |
+| `plugin/src/bin/standalone.rs` | 不存在时写入 `rustomp_standalone::run::<crate::Type>(AppInfo::from_plugin(...))`，app id = `<clap_id>.standalone` |
+
+首次使用会自动 clone 两个依赖（`rustomp-standalone` 钉 tag、`nih-plug` 钉 rev）。构建产 `target/release/<slug>-standalone`，再交给宿主的打包器：
+macOS `make-app.sh`（`.app` + tar.gz）、Linux `make-tar.sh`（tar.gz）、Windows `make-zip.sh`（zip；ASIO 版需本机 ASIO SDK）。
+
+> `AppInfo::from_plugin` 从插件取 `NAME/VENDOR/VERSION/URL`；app id 必须与 CLAP/VST3/AU id 不同，插件因此自动加 `.standalone` 后缀。
+
 ## 深色模式
 
 两个设计器与面板的界面元素（按钮、浮层、输入框、徽标）统一用 `--dsw-alias-*` 令牌，不写死颜色。

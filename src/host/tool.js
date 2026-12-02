@@ -147,8 +147,8 @@ export function registerTools(ctx, service) {
       properties: {
         action: {
           type: 'string',
-          enum: ['status', 'prepare', 'scaffold', 'import', 'generate', 'enableGui', 'verify', 'pack'],
-          description: 'status reads state; prepare clones missing pinned dependencies; scaffold creates a project; import turns a .design.json / .cir into circuit/src/generated; generate rewrites the plugin code and checks for drift; enableGui wires the self-drawn panel (manifest flag, egui dependencies, plugin/src/editor.rs, module hook) — run it once per project that has a [ui] panel and no GUI yet; verify runs the ngspice parity gate (netlist lints + non-silent output); pack builds plugin artifacts — it runs the same parity gate first and refuses to build a silent circuit.',
+          enum: ['status', 'prepare', 'scaffold', 'import', 'generate', 'enableGui', 'verify', 'pack', 'standalone'],
+          description: 'status reads state; prepare clones missing pinned dependencies; scaffold creates a project; import turns a .design.json / .cir into circuit/src/generated; generate rewrites the plugin code and checks for drift; enableGui wires the self-drawn panel (manifest flag, egui dependencies, plugin/src/editor.rs, module hook) — run it once per project that has a [ui] panel and no GUI yet; verify runs the ngspice parity gate (netlist lints + non-silent output); pack builds plugin artifacts — it runs the same parity gate first and refuses to build a silent circuit; standalone wires the rustomp-standalone host into the project (nih-plug patch, standalone feature, main.rs — idempotent) and builds + packages a desktop app.',
         },
         name: {
           type: 'string',
@@ -225,6 +225,11 @@ export function registerTools(ctx, service) {
       }
       if (args.action === 'generate') {
         const started = service.generate(resolved)
+        const job = await service.awaitJob(started.id)
+        return { job, state: await service.state({ force: true }) }
+      }
+      if (args.action === 'standalone') {
+        const started = await service.standalone(resolved)
         const job = await service.awaitJob(started.id)
         return { job, state: await service.state({ force: true }) }
       }

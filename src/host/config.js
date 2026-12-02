@@ -16,13 +16,33 @@ export const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..'
 export const DESIGNER_SYMBOLS = join(PLUGIN_ROOT, 'vendor/circuit/symbols.json')
 
 /** Plugin build this Host half was written against. */
-export const PLUGIN_VERSION = '0.2.1'
+export const PLUGIN_VERSION = '0.3.0'
 
 /** The DSP framework every project links against. */
 export const FRAMEWORK = Object.freeze({
   repo: 'rustomp',
   tag: 'v0.1.6',
   label: 'rustomp 框架',
+})
+
+/**
+ * The standalone host (`rustomp-standalone`): turns a built plugin into a
+ * desktop app. Optional — nothing else depends on it.
+ */
+export const STANDALONE = Object.freeze({
+  repo: 'rustomp-standalone',
+  tag: 'v0.3.0',
+  label: 'standalone 宿主',
+})
+
+/**
+ * nih-plug fork the standalone host needs (parameter setter visibility).
+ * Patched by path so a machine without HTTPS access to GitHub still builds.
+ */
+export const NIH_PLUG_PATCH = Object.freeze({
+  repo: 'nih-plug',
+  rev: '9d988faaed8c62b7f54bd98d52ca8cdf862cb788',
+  label: 'nih-plug（standalone 补丁）',
 })
 
 /**
@@ -102,6 +122,8 @@ export function resolveConfig(raw) {
     /** Pinned in the patch when a whole profile shares one proxy; otherwise the settings file decides. */
     proxy: typeof input.proxy === 'string' ? input.proxy : '',
     framework: { ...FRAMEWORK, dir: join(depsDir, FRAMEWORK.repo) },
+    standalone: { ...STANDALONE, dir: join(depsDir, STANDALONE.repo) },
+    nihPlugPatch: { ...NIH_PLUG_PATCH, dir: join(depsDir, NIH_PLUG_PATCH.repo) },
     // An explicit contract-B script wins over the platform default: it is how a
     // new platform, a container wrapper, or a private packer is plugged in.
     packer: override !== ''

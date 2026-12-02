@@ -215,6 +215,19 @@ export async function probeEnvironment(settings) {
     ngspiceHint(process.platform),
     false,
   ))
+  const standaloneHost = settings?.standalone
+  if (standaloneHost !== undefined) {
+    const present = existsSync(join(standaloneHost.dir, 'Cargo.toml'))
+    checks.push(row(
+      'standalone',
+      'standalone 宿主（可选）',
+      present ? 'ok' : 'missing',
+      present ? standaloneHost.dir : '未拉取：standalone 应用不可用',
+      `第一次用 circuit2vst standalone 时会自动 clone ${standaloneHost.repo}@${standaloneHost.tag}；缺失不影响插件生成与打包`,
+      false,
+    ))
+  }
+
   checks.push(row(
     'docker',
     'docker（可选）',

@@ -1,5 +1,16 @@
 # 更新日志
 
+## 0.3.0 — 2026-12-02
+
+- **新增 standalone 应用**：接入 [rustomp-standalone](https://github.com/amonisachicken/rustomp-standalone) `v0.3.0`。
+  - 新工具动作 `circuit2vst standalone <project>`：幂等写入工作区补丁（nih-plug 可见性 fork，**路径**补丁）、
+    `standalone` feature + 依赖 + `[[bin]]`、`plugin/src/bin/standalone.rs`，然后 `cargo build --release --features standalone`
+    并调用宿主自带的打包器（macOS `.app` + tar.gz / Linux tar.gz / Windows zip）。
+  - 首次使用时自动 clone `rustomp-standalone@v0.3.0` 与 `nih-plug@9d988fa` 到依赖目录。
+  - 新增 6 个单元用例（补丁/依赖/feature/bin 幂等、main.rs 模板、不覆盖手写文件）；
+  - 本机实测：`red-face` 生成 `red-face-standalone` 并打出 macOS `.app` tar.gz。
+- 体检新增「standalone 宿主（可选）」一行；缺失不影响插件生成与打包。
+
 ## 0.2.1 — 2026-12-02
 
 - **钉到 rustomp v0.1.6**（上游 DEVLOG E109）：线性求解器新增**稀疏 LU + 符号预分解**

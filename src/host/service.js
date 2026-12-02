@@ -5,10 +5,15 @@
  * free) and serialises dependency preparation so two clicks cannot start two
  * clones into the same directory.
  */
+import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
+
 import { PLUGIN_VERSION, publicConfig } from './config.js'
 import { probeEnvironment } from './doctor.js'
-import { cloneRepo, fetchThirdParty, inspectRepo } from './deps.js'
-import { listProjects } from './project.js'
+import { cloneRepo, cloneRev, fetchThirdParty, inspectRepo } from './deps.js'
+import { buildStandalone, enableStandalone as wireStandalone, packageStandalone } from './standalone.js'
+import { listProjects, parseManifest } from './project.js'
 import { effectiveProxy, readSettingsFile, saveSettingsFile, settingsFile } from './settings.js'
 import {
   listCircuits,
@@ -199,6 +204,73 @@ export class Circuit2VstService {
    * @param options - `{ variants, formats, arch, install }`.
    * @returns the new job view.
    */
+  /**
+   * Ensure the standalone host and the nih-plug visibility fork exist.
+   * @returns one log line per dependency.
+   */
+  async ensureStandaloneDeps() {
+    const steps = []
+    const host = this.settings.standalone
+    if (existsSync(join(host.dir, 'Cargo.toml'))) {
+      steps.push(`${host.repo} 已存在：${host.dir}`)
+    } else {
+      steps.push(`clone ${host.repo}@${host.tag}`)
+      await cloneRepo(this.settings, host)
+    }
+    const fork = this.settings.nihPlugPatch
+    if (existsSync(join(fork.dir, 'Cargo.toml'))) {
+      steps.push(`${fork.repo} 已存在：${fork.dir}`)
+    } else {
+      steps.push(`clone ${fork.repo}@${fork.rev.slice(0, 8)}`)
+      await cloneRev(this.settings, fork)
+    }
+    return steps
+  }
+
+  /**
+   * Enable the standalone app wiring for one project (idempotent).
+   * @param projectDir - project root.
+   * @returns `{steps, changed, binName, appId, pluginType, libCrate}`.
+   */
+  async enableStandalone(projectDir) {
+    const steps = await this.ensureStandaloneDeps()
+    const manifest = parseManifest(await readFile(join(projectDir, 'rustomp.toml'), 'utf8'))
+    const slug = basename(projectDir)
+    const wiring = await wireStandalone(projectDir, {
+      binName: `${slug}-standalone`,
+      appId: `${manifest.clapId ?? `com.example.${slug}`}.standalone`,
+    })
+    return { steps, ...wiring }
+  }
+
+  /**
+   * Build (and package) the standalone app for one project.
+   * @param projectDir - project root.
+   * @returns the new job view.
+   */
+  async standalone(projectDir) {
+    const wiring = await this.enableStandalone(projectDir)
+    const manifest = parseManifest(await readFile(join(projectDir, 'rustomp.toml'), 'utf8'))
+    const workspace = await readFile(join(projectDir, 'Cargo.toml'), 'utf8')
+    const version = (/^\[workspace\.package\][\s\S]*?^version\s*=\s*"([^"]+)"/m.exec(workspace)?.[1]) ?? '0.0.0'
+    const meta = {
+      binName: wiring.binName,
+      name: manifest.name ?? basename(projectDir),
+      appId: wiring.appId,
+      version,
+    }
+    const steps = wiring.steps.join('\n')
+    return this.startJob('standalone', `构建 standalone：${meta.name}`, async () => {
+      const build = await buildStandalone(this.settings, projectDir, meta)
+      const packed = await packageStandalone(this.settings, projectDir, { ...meta, binary: build.binary })
+      return {
+        artifacts: packed.artifacts,
+        log: `${steps}\n${build.log}\n${packed.log}`,
+        standalone: { binName: meta.binName, appId: meta.appId, version: meta.version, binary: build.binary },
+      }
+    })
+  }
+
   /**
    * ngspice parity gate: the design must produce a live signal before a build.
    * @param projectDir - project root.

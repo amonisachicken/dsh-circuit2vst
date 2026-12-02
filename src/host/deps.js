@@ -128,6 +128,35 @@ export async function cloneRepo(settings, spec) {
 }
 
 /**
+ * Clone one repository and check out an exact revision (for forks pinned by sha).
+ * @param settings - resolved plugin settings.
+ * @param spec - `{ repo, rev, dir, label }`.
+ * @returns a short log line.
+ */
+export async function cloneRev(settings, spec) {
+  if (!settings.allowNetwork) {
+    throw new Error('allowNetwork=false：不会自动 clone。请在 cordis.patch.yml 里打开它，或手动把仓库放到 depsDir 下。')
+  }
+  if (existsSync(spec.dir)) return `${spec.repo} 已存在：${spec.dir}`
+  await mkdir(dirname(spec.dir), { recursive: true })
+  const { env, proxy } = await networkEnv(settings)
+  const clone = await run('git', [
+    '-c', 'http.version=HTTP/1.1',
+    'clone', '--filter=blob:none', '--no-checkout', repoUrl(settings, spec.repo), spec.dir,
+  ], { timeoutMs: 600000, env })
+  if (!clone.ok) {
+    const reason = clone.stderr.trim() || clone.stdout.trim() || `退出码 ${clone.code}`
+    const hint = proxy === null ? '\n没有配置代理：若本机需要代理才能访问 GitHub，在面板里填上代理地址后重试。' : `\n使用代理 ${proxy}。`
+    throw new Error(`clone ${spec.repo} 失败：${tail(reason, 2000)}${hint}`)
+  }
+  const checkout = await run('git', ['-C', spec.dir, 'checkout', '--detach', spec.rev], { timeoutMs: 300000, env })
+  if (!checkout.ok) {
+    throw new Error(`checkout ${spec.repo}@${spec.rev.slice(0, 8)} 失败：${tail(checkout.stderr || checkout.stdout, 2000)}`)
+  }
+  return `${spec.repo}@${spec.rev.slice(0, 8)}`
+}
+
+/**
  * Fetch the macOS packer's third-party sources (clap-wrapper / CLAP / AudioUnitSDK).
  * The packer owns the version pins; this only triggers its script.
  * @param spec - the packer spec, including `dir`.

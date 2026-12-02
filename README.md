@@ -22,6 +22,7 @@ rustomp 负责"电路 → DSP → 插件外壳"，本插件负责"人怎么画�
 | **代码生成** | ✅ `import`（`.design.json` → Rust MNA 电路）、`generate`（`rustomp.toml` → 插件外壳，带漂移检查） |
 | **构建前对拍** | ✅ 内置规范：网表无 lint + ngspice 不静音，否则 `pack` 拒绝打包 |
 | **平台打包** | ✅ macOS（VST3/AU/CLAP + DMG）、Windows（VST3/CLAP + MSI）、Linux（VST3/CLAP + tar.gz） |
+| **standalone 应用** | ✅ 接 `rustomp-standalone`：一个项目生成带音频设备设置/参数恢复的独立 app（`.app` / tar.gz / zip） |
 
 ---
 
@@ -87,6 +88,7 @@ circuit2vst import my-fuzz circuit/my-fuzz.design.json
 circuit2vst enableGui my-fuzz               # 接上自绘面板（幂等，一次即可）
 circuit2vst verify my-fuzz                  # ngspice 对拍：静音就拒绝
 circuit2vst pack my-fuzz                    # 产出安装包（ARTIFACT: …）
+circuit2vst standalone my-fuzz              # 可选：产出独立 app（.app / tar.gz / zip）
 ```
 
 `pack` 会用当前平台的 packer：macOS 出 VST3/AU/CLAP + DMG，Windows 出 VST3/CLAP + MSI，Linux 出 VST3/CLAP + tar.gz。
